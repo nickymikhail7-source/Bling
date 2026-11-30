@@ -1,0 +1,43 @@
+#!/bin/sh
+# Bling's fail-closed Impeccable launcher.
+#
+# Upstream's launcher (pbakaus/impeccable@e133001) falls back to downloading a
+# prebuilt engine binary from GitHub releases, or to running whatever
+# `impeccable` it finds in ~/.impeccable or on PATH. In this repo we never
+# download or exec an engine that has not been reviewed or built locally.
+#
+# It runs, in order:
+#   1. $IMPECCABLE_BIN, if set and executable (an explicit choice by you).
+#   2. <this dir>/bin/<os>-<arch>/impeccable, a binary you built yourself from
+#      the pinned source (see .claude/skills/README.md). bin/ is gitignored.
+# Otherwise it exits 127, and SKILL.md's "Launcher unavailable" path takes
+# over: Claude reads PRODUCT.md, DESIGN.md and the reference files directly.
+set -eu
+
+dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+IMPECCABLE_SKILL_DIR=${IMPECCABLE_SKILL_DIR:-${dir%/*}}
+IMPECCABLE_SELF=${IMPECCABLE_SELF:-$0}
+export IMPECCABLE_SKILL_DIR IMPECCABLE_SELF
+
+if [ -n "${IMPECCABLE_BIN:-}" ] && [ -x "${IMPECCABLE_BIN}" ]; then
+  exec "${IMPECCABLE_BIN}" "$@"
+fi
+
+case "$(uname -s 2>/dev/null)" in
+  Darwin) os=darwin ;;
+  Linux) os=linux ;;
+  *) os=unknown ;;
+esac
+case "$(uname -m 2>/dev/null)" in
+  arm64|aarch64) arch=arm64 ;;
+  x86_64|amd64) arch=x64 ;;
+  *) arch=unknown ;;
+esac
+
+bin="$dir/bin/$os-$arch/impeccable"
+if [ -x "$bin" ]; then
+  exec "$bin" "$@"
+fi
+
+echo "impeccable: engine disabled in this repo (no download, no PATH lookup). Build it from the pinned source or set IMPECCABLE_BIN; see .claude/skills/README.md. Continue with the skill's 'Launcher unavailable' path." >&2
+exit 127
