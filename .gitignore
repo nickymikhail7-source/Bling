@@ -1,0 +1,9 @@
+node_modules/
+# Taste skill build state and checker output
+.taste-skill/
+*/.taste-skill/
+# Impeccable engine binaries you build yourself (never committed)
+.claude/skills/impeccable/scripts/bin/
+# Local Claude settings
+.claude/settings.local.json
+.DS_Store

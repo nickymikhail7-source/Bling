@@ -1,0 +1,14 @@
+{
+  "name": "bling",
+  "private": true,
+  "type": "module",
+  "description": "Bling. Design skills and browser tooling for Claude Code.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "browsers": "playwright install chromium",
+    "taste:gate": "node .claude/skills/design-taste-frontend/scripts/run-with-playwright-chrome.mjs .claude/skills/design-taste-frontend/scripts/gate.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.1"
+  }
+}
