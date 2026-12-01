@@ -1,0 +1,56 @@
+# Bling
+
+> Bling builds premium websites for D2C and B2B brands in about three weeks. AI drafts every page from a written brand rulebook, then a senior designer finishes it by hand.
+
+## Pages
+- [How it works](https://bling.example/how-it-works.html)
+- [Work](https://bling.example/work.html)
+- [Pricing](https://bling.example/pricing.html)
+- [About](https://bling.example/about.html)
+- [FAQ](https://bling.example/faq.html)
+- [Leegality concept study](https://bling.example/leegality.html)
+- [Hometown concept study](https://bling.example/hometown.html)
+
+## Answers
+
+### What is Bling?
+Bling builds premium websites for D2C and B2B brands. AI reads your brand and drafts every page from a written brand rulebook. A senior designer then finishes the type, layout and product details by hand.
+
+### Who is Bling for?
+Consumer brands that sell online and B2B companies that sell to other businesses, in any category. Our first focus is brands in India that want to look like the leader in their space.
+
+### How is this different from Framer, Webflow or an AI site builder?
+Those tools give you a fast start that looks like everyone else who used them. Bling starts from your brand and your category, writes rules for what makes you different, and a senior designer finishes every page. You get the speed of AI without the template look.
+
+### How long does it take?
+About three weeks from the free read to a live site. Day 1 to 2 is the brief, week 1 is the AI draft of every page, weeks 2 to 3 are the designer finish and launch.
+
+### How much does a Bling website cost?
+A fixed launch fee of $6,000 for the full site, then $300 a month for hosting, updates and fixes. These are draft prices and may change.
+
+### Do I own the website and the code?
+Yes. The domain, the code and the content are yours. You can take it to another team at any time.
+
+### Are there hidden costs?
+No. Photo shoots, paid fonts or extra pages beyond the agreed plan are quoted before any work starts.
+
+### Who writes the words?
+Bling drafts the copy from your current site and a short interview. You approve every page before launch.
+
+### What about photos?
+We use your product photos where they are strong, art directed AI product shots where they are not, and licensed photos as stand ins until either is ready.
+
+### Will my site show up in Google and in AI answers like ChatGPT?
+Every page ships with clean HTML, one clear heading, structured data and an FAQ written as direct answers. We also publish a plain text summary of your business for AI assistants to read.
+
+### Can you redesign a site we already have?
+Yes. Most clients start that way. The free read tells you what to keep and what to replace.
+
+### What do I need to give you?
+Your current site, your logo, product photos if you have them, and about 45 minutes for an interview about your buyers and competitors.
+
+### What is the free read?
+Paste your website address and within 2 days you get a written read of your site: what is working, what makes you look like your competitors, and the one change that would matter most. No call needed.
+
+### Do you work with B2B software and regulated industries?
+Yes. B2B buyers need proof, security details and clear next steps. We build those in by default, as in our Leegality concept study.
