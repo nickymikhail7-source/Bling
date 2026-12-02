@@ -1,0 +1,16 @@
+{
+  "_about": "V1 features and whether they are verified. status: pass (checked by a test), manual (checked by hand once), untested, not_built. Update when a check changes.",
+  "features": [
+    { "id": "start", "step": 1, "what": "Founder describes the brand", "demo": "pass", "live": "manual" },
+    { "id": "interview", "step": 2, "what": "Two adaptive interview rounds, 3 options per question", "demo": "pass", "live": "manual" },
+    { "id": "competitors", "step": 3, "what": "Research proposes 3 to 6 competitors, client confirms", "demo": "pass", "live": "untested" },
+    { "id": "rulebook", "step": 4, "what": "Rulebook with 4 sliders, gate 1", "demo": "pass", "live": "untested" },
+    { "id": "build", "step": 5, "what": "Page plan and sections, 3 options for key sections", "demo": "pass", "live": "untested" },
+    { "id": "review", "step": 6, "what": "Click to comment, Critic up to 3 rounds", "demo": "pass", "live": "untested" },
+    { "id": "launch", "step": 7, "what": "SEO pack, llms.txt, zip export, gate 2", "demo": "pass", "live": "untested" },
+    { "id": "auth", "what": "Sign in", "demo": "not_built", "live": "not_built" },
+    { "id": "uploads", "what": "Photo uploads", "demo": "not_built", "live": "not_built" },
+    { "id": "inner-pages", "what": "Inner pages", "demo": "not_built", "live": "not_built" },
+    { "id": "hosting", "what": "Hosting and custom domains", "demo": "not_built", "live": "not_built" }
+  ]
+}
