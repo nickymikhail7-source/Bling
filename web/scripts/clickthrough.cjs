@@ -84,10 +84,28 @@ async function noOverflow(page, label) {
     await idle(page);
     await page.waitForTimeout(800);
     await shot("05-build");
+    const frame = page.frameLocator("iframe[title='Site preview']");
     await page.getByRole("button", { name: "Looks good, review the page" }).click();
     await idle(page);
+    // Upload two brand photos and check Claude places them on the page.
+    const photos = [];
+    for (const [i, c] of [["1", "#8a6a4f"], ["2", "#3f5a6b"]]) {
+      const pg = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+      await pg.setContent(`<body style="margin:0;background:linear-gradient(135deg,${c},#eee)"></body>`);
+      photos.push({ name: `brand-${i}.jpg`, mimeType: "image/jpeg", buffer: await pg.screenshot({ type: "jpeg" }) });
+      await pg.close();
+    }
+    await page.locator("input[data-upload]").setInputFiles(photos);
+    await page.waitForTimeout(500);
+    await idle(page, 120000);
+    await page.waitForTimeout(800);
+    const placed = await frame.locator("img.has-photo").count();
+    if (placed < 1) errors.push(`${name}: uploaded photos were not placed on the page`);
+    const spots = await frame.locator(".bl-img").count();
+    console.log(`${name}: ${placed} of ${spots} photo spots filled`);
+    if (process.env.EXPECT_ALL_PHOTOS && placed < spots) errors.push(`${name}: ${spots - placed} photo spots still empty`);
+    await shot("055-photos");
     // Click inside the preview to comment.
-    const frame = page.frameLocator("iframe[title='Site preview']");
     await frame.locator("section[data-section]").first().click({ position: { x: 40, y: 40 } });
     await page.waitForSelector("text=Commenting on");
     await page.fill("textarea", "Make the headline bigger");
@@ -111,6 +129,12 @@ async function noOverflow(page, label) {
     if (!last.some((t) => /^R\d/.test(t)) && !(await page.locator("text=Critic").count())) errors.push(`${name}: critic did not run`);
     const dl = await page.request.get(page.url().replace(/\/p\/(\w+).*/, "/api/projects/$1/export"));
     if (dl.status() !== 200 || (await dl.body()).length < 1000) errors.push(`${name} export failed ${dl.status()}`);
+    else {
+      const zip = await require("jszip").loadAsync(await dl.body());
+      const imgs = Object.keys(zip.files).filter((f) => f.startsWith("img/"));
+      if (!imgs.length) errors.push(`${name}: export has no img/ photos`);
+      else if (!(await zip.file("index.html").async("string")).includes(imgs[0])) errors.push(`${name}: export html does not use img/ paths`);
+    }
     await page.close();
   }
   await browser.close();

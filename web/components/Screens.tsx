@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Project } from "@/lib/project";
 import type { CompetitorT } from "@/lib/schemas";
-import { contrast, pageHtml, pickedSections, type Sliders } from "@/lib/render";
+import { contrast, pageHtml, pickedSections, photoLookup, slotsOf, type Sliders } from "@/lib/render";
 
 const TOPICS = ["Business and goal", "Audience", "Proof", "Voice", "Type and visuals", "Structure", "Motion", "SEO and AI search"] as const;
 
@@ -301,7 +301,7 @@ export function Build({
         <div>
           <h2>Home</h2>
           <p>
-            Live preview built from your rulebook · {done} of {p.sections.length} sections ready
+            Live preview built from your rulebook · {done} of {p.sections.length} sections ready. Photos go in at Review, where you can upload your own.
           </p>
         </div>
       </div>
@@ -342,7 +342,134 @@ export function Build({
   );
 }
 
-export function Review({ p, html }: { p: Project; html: string }) {
+type PhotoActions = {
+  working: boolean;
+  onUpload: (f: FileList) => void;
+  onFill: () => void;
+  onSetFill: (slot: string, photoId: string | null) => void;
+  onAnother: (slot: string) => void;
+  onShot: (slot: string) => void;
+  onRemove: (photoId: string) => void;
+};
+
+const SOURCE = { upload: "Yours", ai: "AI shot", pexels: "Pexels" } as const;
+
+function Photos({ p, working, onUpload, onFill, onSetFill, onAnother, onShot, onRemove }: { p: Project } & PhotoActions) {
+  const input = useRef<HTMLInputElement>(null);
+  const slots = slotsOf(pickedSections(p.sections));
+  const byId = new Map(p.photos.map((x) => [x.id, x]));
+  const uploads = p.photos.filter((x) => x.source === "upload");
+  const names = new Map(p.sections.map((s) => [s.id, s.name]));
+  const empty = slots.filter((s) => !byId.get(p.fills[s.key] ?? "")).length;
+  return (
+    <div className="panel">
+      <div className="ptitle" style={{ display: "flex", justifyContent: "space-between" }}>
+        <span>Photos</span>
+        <span>
+          {slots.length - empty} of {slots.length} filled
+        </span>
+      </div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button className="btn s" disabled={working} onClick={() => input.current?.click()}>
+          Upload your photos
+        </button>
+        {empty > 0 && (
+          <button className="btn s l" disabled={working} onClick={onFill}>
+            Fill empty spots
+          </button>
+        )}
+        <input
+          ref={input}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          multiple
+          hidden
+          data-upload
+          onChange={(e) => {
+            if (e.target.files?.length) onUpload(e.target.files);
+            e.target.value = "";
+          }}
+        />
+      </div>
+      <p className="meta" style={{ marginTop: 8 }}>
+        Your photos always come first. Bling looks at each one and puts it where it fits.{" "}
+        {p.tools?.ai
+          ? "Empty spots get a photo made with Higgsfield, using your product photos as the reference so your product stays real."
+          : p.tools?.stock
+            ? "Empty spots get a licensed stock photo from Pexels."
+            : "Upload a photo for each spot."}
+      </p>
+      <ul className="slots">
+        {slots.map((s) => {
+          const ph = byId.get(p.fills[s.key] ?? "");
+          return (
+            <li key={s.key}>
+              <div className="thumb" style={ph ? { backgroundImage: `url("${ph.url}")` } : undefined} />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 13.5 }}>
+                  <b>{names.get(s.sectionId)}</b>{" "}
+                  <span className={`tag ${ph ? (ph.source === "upload" ? "g" : "") : "o"}`}>{ph ? SOURCE[ph.source] : p.shotQueue.includes(s.key) ? "Making" : "Empty"}</span>
+                </div>
+                <div className="meta" title={s.label}>
+                  {s.label.slice(0, 70)}
+                </div>
+                {ph?.source === "pexels" && ph.credit && (
+                  <div className="meta">
+                    Photo by{" "}
+                    <a href={ph.creditUrl} target="_blank" rel="noreferrer">
+                      {ph.credit}
+                    </a>{" "}
+                    on Pexels
+                  </div>
+                )}
+                <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+                  {uploads.length > 0 && (
+                    <select aria-label="Use one of your photos" value={ph?.source === "upload" ? ph.id : ""} disabled={working} onChange={(e) => onSetFill(s.key, e.target.value || null)}>
+                      <option value="">{ph?.source === "upload" ? "Remove photo" : "Use your photo"}</option>
+                      {uploads.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {p.tools?.ai && (
+                    <button className="ghost" disabled={working} onClick={() => onShot(s.key)}>
+                      {ph?.source === "ai" ? "New AI shot" : "Make an AI shot"}
+                    </button>
+                  )}
+                  {p.tools?.stock && (
+                    <button className="ghost" disabled={working} onClick={() => onAnother(s.key)}>
+                      {ph?.source === "pexels" ? "Another stock photo" : "Find a stock photo"}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {uploads.length > 0 && (
+        <>
+          <div className="ptitle" style={{ marginTop: 14 }}>
+            Your uploads
+          </div>
+          <div className="ups">
+            {uploads.map((u) => (
+              <div key={u.id} className="up" style={{ backgroundImage: `url("${u.url}")` }} title={u.name}>
+                <button aria-label={`Remove ${u.name}`} disabled={working} onClick={() => onRemove(u.id)}>
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function Review({ p, html, ...actions }: { p: Project; html: string } & PhotoActions) {
   const last = p.critic[p.critic.length - 1];
   return (
     <>
@@ -393,6 +520,7 @@ export function Review({ p, html }: { p: Project; html: string }) {
               </ul>
             </div>
           )}
+          <Photos p={p} {...actions} />
           <div className="panel">
             <div className="ptitle">Comments</div>
             {p.comments.length ? (
@@ -419,10 +547,13 @@ export function Review({ p, html }: { p: Project; html: string }) {
 export function Launch({ p }: { p: Project }) {
   const L = p.launch;
   const r = p.rulebook!;
-  const html = pageHtml({ rulebook: r, sliders: r.sliders, sections: pickedSections(p.sections), title: p.plan?.siteTitle ?? "", launch: L });
+  const html = pageHtml({ rulebook: r, sliders: r.sliders, sections: pickedSections(p.sections), title: p.plan?.siteTitle ?? "", launch: L, photoFor: photoLookup(p.photos, p.fills) });
   const h1 = (html.match(/<h1[\s>]/gi) ?? []).length;
-  const imgs = (html.match(/class="bl-img"/g) ?? []).length;
-  const labelled = (html.match(/class="bl-img"[^>]*aria-label="[^"]+"/g) ?? []).length;
+  const slots = slotsOf(pickedSections(p.sections));
+  const imgs = slots.length;
+  const labelled = slots.filter((x) => x.label).length;
+  const filled = slots.filter((x) => p.photos.some((ph) => ph.id === p.fills[x.key])).length;
+  const aiShots = slots.filter((x) => p.photos.some((ph) => ph.id === p.fills[x.key] && ph.source === "ai")).length;
   const col = (t: string) => r.palette.find((c) => c.token === t)?.hex ?? "#000000";
   const inkBg = contrast(col("ink"), col("bg"));
   const last = p.critic[p.critic.length - 1];
@@ -431,6 +562,7 @@ export function Launch({ p }: { p: Project }) {
     { ok: !!L && L.metaDescription.length <= 160, t: "Meta description", d: L ? `${L.metaDescription.length} chars` : "Missing" },
     { ok: h1 === 1, t: "One H1", d: `${h1} found` },
     { ok: imgs === labelled, t: "Alt text on every image", d: `${labelled} of ${imgs}` },
+    { ok: filled === imgs, t: "Photos", d: `${filled} of ${imgs} spots filled${aiShots ? `, ${aiShots} AI shot${aiShots > 1 ? "s" : ""} to check for product accuracy` : ""}` },
     { ok: inkBg >= 4.5, t: "Text contrast", d: `${inkBg.toFixed(1)}:1 (needs 4.5)` },
     { ok: !!L?.jsonLd, t: "Schema.org data", d: "Organisation JSON-LD" },
     { ok: !!L?.llmsTxt, t: "llms.txt for AI search", d: "Included in the download" },
@@ -454,7 +586,7 @@ export function Launch({ p }: { p: Project }) {
         <div className="panel">
           <div className="ptitle">SEO and access</div>
           <ul className="ck">
-            {items.slice(0, 5).map((i) => (
+            {items.slice(0, 6).map((i) => (
               <li key={i.t}>
                 <i className={i.ok ? "ok" : "no"}>{i.ok ? "✓" : "!"}</i>
                 <span>
@@ -468,7 +600,7 @@ export function Launch({ p }: { p: Project }) {
         <div className="panel">
           <div className="ptitle">AI search and quality</div>
           <ul className="ck">
-            {items.slice(5).map((i) => (
+            {items.slice(6).map((i) => (
               <li key={i.t}>
                 <i className={i.ok ? "ok" : "no"}>{i.ok ? "✓" : "!"}</i>
                 <span>
@@ -491,7 +623,7 @@ export function Launch({ p }: { p: Project }) {
             <li>
               <i>·</i>
               <span>
-                Your own photos<small>Each placeholder says which photo to shoot</small>
+                Photos in other sizes<small>Each photo is used as uploaded, cropped to fit</small>
               </span>
             </li>
             <li>

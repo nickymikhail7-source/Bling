@@ -5,7 +5,8 @@ import { BlingAIError } from "@/lib/ai";
 import * as A from "@/lib/agents";
 import { Competitor } from "@/lib/schemas";
 import type { Project, ChatMsg } from "@/lib/project";
-import { pageHtml, pageText, pickedSections } from "@/lib/render";
+import { pageHtml, pageText, pickedSections, photoLookup } from "@/lib/render";
+import { fillPhotos, anotherStock, aiShot } from "@/lib/fill";
 
 // Each action is one short step (one Claude call at most), so a run never hangs.
 export const maxDuration = 300;
@@ -29,6 +30,11 @@ const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("handoff") }),
   z.object({ action: z.literal("to_launch") }),
   z.object({ action: z.literal("go_live") }),
+  z.object({ action: z.literal("fill_photos") }),
+  z.object({ action: z.literal("set_fill"), slot: z.string(), photoId: z.string().nullable() }),
+  z.object({ action: z.literal("stock_next"), slot: z.string() }),
+  z.object({ action: z.literal("ai_photo"), slot: z.string() }),
+  z.object({ action: z.literal("remove_photo"), photoId: z.string() }),
   z.object({ action: z.literal("goto"), stage: z.enum(["interview", "competitors", "rulebook", "build", "review", "launch"]) }),
 ]);
 
@@ -165,7 +171,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         if (!p.rulebook) return bad("bad_request", "No rulebook yet");
         const round = p.critic.length + 1;
         if (round > 3) return bad("bad_request", "The Critic has run 3 rounds. The open list goes to a designer.");
-        const html = pageHtml({ rulebook: p.rulebook, sliders: p.rulebook.sliders, sections: pickedSections(p.sections), title: p.plan?.siteTitle ?? "" });
+        const html = pageHtml({ rulebook: p.rulebook, sliders: p.rulebook.sliders, sections: pickedSections(p.sections), title: p.plan?.siteTitle ?? "", photoFor: photoLookup(p.photos, p.fills) });
         const r = await A.critic(p, html, round);
         r.fixes = r.fixes.filter((f) => p.sections.some((s) => s.id === f.sectionId));
         p.critic.push({ ...r, round, at: new Date().toISOString() });
@@ -178,7 +184,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         break;
       case "to_launch": {
         if (!p.rulebook) return bad("bad_request", "No rulebook yet");
-        const html = pageHtml({ rulebook: p.rulebook, sliders: p.rulebook.sliders, sections: pickedSections(p.sections), title: p.plan?.siteTitle ?? "" });
+        const html = pageHtml({ rulebook: p.rulebook, sliders: p.rulebook.sliders, sections: pickedSections(p.sections), title: p.plan?.siteTitle ?? "", photoFor: photoLookup(p.photos, p.fills) });
         p.launch = await A.launchPack(p, pageText(html).slice(0, 20000));
         p.stage = "launch";
         say(p, "Your launch pack is ready: page title, description, schema, llms.txt and FAQ. Check the list and download your site.");
@@ -187,6 +193,29 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       case "go_live":
         p.launched = true;
         say(p, "Approved. Download your site below. One click hosting and custom domains come next.");
+        break;
+      case "fill_photos": {
+        p.photosAuto = true;
+        say(p, await fillPhotos(p));
+        break;
+      }
+      case "set_fill":
+        if (a.photoId && !p.photos.some((x) => x.id === a.photoId)) return bad("bad_request", "Unknown photo");
+        if (a.photoId) p.fills[a.slot] = a.photoId;
+        else delete p.fills[a.slot];
+        p.shotQueue = p.shotQueue.filter((k) => k !== a.slot);
+        break;
+      case "stock_next":
+        say(p, await anotherStock(p, a.slot));
+        break;
+      case "ai_photo": {
+        const m = await aiShot(p, a.slot);
+        if (m) say(p, m);
+        break;
+      }
+      case "remove_photo":
+        p.photos = p.photos.filter((x) => x.id !== a.photoId);
+        for (const [k, v] of Object.entries(p.fills)) if (v === a.photoId) delete p.fills[k];
         break;
       case "goto":
         p.stage = a.stage;
@@ -197,6 +226,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       return bad(e.code, e.message, e.code === "rate_limited" ? 429 : 502);
     }
     console.error(e);
+    if (e instanceof Error && /Pexels/.test(e.message)) return bad("stock", e.message, 502);
     return bad("server", e instanceof Error ? e.message : "Something went wrong", 500);
   }
 

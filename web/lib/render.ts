@@ -63,6 +63,7 @@ img{max-width:100%;display:block}
 .bl-btn{display:inline-flex;align-items:center;gap:8px;padding:14px 22px;border-radius:var(--radius);background:var(--accent);color:var(--on-accent);font:600 1rem/1 var(--font-body);text-decoration:none;border:0;cursor:pointer}
 .bl-btn--ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
 .bl-img{width:100%;border-radius:var(--radius);background:color-mix(in oklab,var(--accent2) 55%,var(--surface));position:relative;overflow:hidden;min-height:120px}
+img.bl-img{display:block;height:auto;object-fit:cover;min-height:0;background:color-mix(in oklab,var(--accent2) 55%,var(--surface))}
 .bl-img::after{content:"Photo: " attr(aria-label);position:absolute;left:12px;right:12px;bottom:12px;font:500 12px/1.35 var(--font-body);color:color-mix(in oklab,var(--ink) 70%,transparent)}
 input,select,textarea{font:inherit;padding:12px 14px;border-radius:var(--radius);border:1.5px solid var(--line);background:var(--surface);color:var(--ink)}
 [data-reveal]{opacity:1}
@@ -76,7 +77,7 @@ const REVEAL_JS = `(function(){var d=document.documentElement;var dur=parseInt(g
 const PREVIEW_JS = `window.addEventListener('message',function(e){var d=e.data||{};if(d.bling==='scroll'){var s=document.querySelector('section[data-section="'+d.id+'"]');if(s)s.scrollIntoView({behavior:'smooth',block:'start'})}});`;
 
 /** Review mode: click anything to comment. Sends the section id and clicked text to the Bling app. */
-const REVIEW_JS = `(function(){var st=document.createElement('style');st.textContent='section[data-section]{cursor:crosshair}section[data-section]:hover{outline:2px dashed #FF5A1F;outline-offset:-2px}.bl-pin{outline:3px solid #FF5A1F!important;outline-offset:-3px}';document.head.appendChild(st);document.addEventListener('click',function(e){var s=e.target.closest('section[data-section]');if(!s)return;e.preventDefault();document.querySelectorAll('.bl-pin').forEach(function(x){x.classList.remove('bl-pin')});s.classList.add('bl-pin');var t=(e.target.innerText||e.target.getAttribute('aria-label')||'').trim().slice(0,120);parent.postMessage({bling:'comment',sectionId:s.getAttribute('data-section'),target:t},'*')},true)})();`;
+const REVIEW_JS = `(function(){var st=document.createElement('style');st.textContent='section[data-section]{cursor:crosshair}section[data-section]:hover{outline:2px dashed #FF5A1F;outline-offset:-2px}.bl-pin{outline:3px solid #FF5A1F!important;outline-offset:-3px}';document.head.appendChild(st);document.addEventListener('click',function(e){var s=e.target.closest('section[data-section]');if(!s)return;e.preventDefault();document.querySelectorAll('.bl-pin').forEach(function(x){x.classList.remove('bl-pin')});s.classList.add('bl-pin');var t=(e.target.innerText||e.target.getAttribute('aria-label')||e.target.getAttribute('alt')||'').trim().slice(0,120);parent.postMessage({bling:'comment',sectionId:s.getAttribute('data-section'),target:t},'*')},true)})();`;
 
 /* ---- sanitising Claude's section code ---- */
 
@@ -95,9 +96,47 @@ export function cleanCss(css: string, scope: string) {
   return c;
 }
 
-export function sectionHtml(s: { id: string }, code: SectionCodeT) {
+/* ---- photo slots ---- */
+
+export type Slot = { key: string; sectionId: string; index: number; label: string; ratio: string };
+export type PhotoRef = { url: string; alt?: string };
+export type PhotoFor = (slotKey: string) => PhotoRef | null;
+
+const SLOT_RE = /<div\b([^>]*\bclass\s*=\s*"[^"]*\bbl-img\b[^"]*"[^>]*)>\s*<\/div>/gi;
+const attr = (attrs: string, name: string) => (attrs.match(new RegExp(`\\b${name}\\s*=\\s*"([^"]*)"`, "i")) ?? [])[1] ?? "";
+
+/** Every photo spot in the picked option of each section, in page order. */
+export function slotsOf(sections: { id: string; code: SectionCodeT }[]): Slot[] {
+  const out: Slot[] = [];
+  for (const s of sections) {
+    let i = 0;
+    for (const m of cleanHtml(s.code.html).matchAll(SLOT_RE)) {
+      const style = attr(m[1], "style");
+      out.push({ key: `${s.id}:${i}`, sectionId: s.id, index: i, label: attr(m[1], "aria-label") || attr(m[1], "data-alt"), ratio: (style.match(/aspect-ratio\s*:\s*([\d.]+\s*\/\s*[\d.]+)/i) ?? [])[1] ?? "4 / 3" });
+      i++;
+    }
+  }
+  return out;
+}
+
+const escAttr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
+function fillSlots(sectionId: string, html: string, photoFor?: PhotoFor) {
+  let i = 0;
+  return html.replace(SLOT_RE, (whole, attrs: string) => {
+    const key = `${sectionId}:${i++}`;
+    const ph = photoFor?.(key);
+    if (!ph) return whole.replace(/^<div\b/i, `<div data-slot="${key}"`);
+    const cls = attr(attrs, "class");
+    const style = attr(attrs, "style");
+    const alt = ph.alt || attr(attrs, "aria-label");
+    return `<img class="${escAttr(cls)} has-photo" data-slot="${key}" src="${escAttr(ph.url)}" alt="${escAttr(alt)}" style="${escAttr(style)}" loading="lazy" decoding="async">`;
+  });
+}
+
+export function sectionHtml(s: { id: string }, code: SectionCodeT, photoFor?: PhotoFor) {
   const scope = `s-${s.id}`;
-  return `<section class="${scope}" data-section="${s.id}">${cleanHtml(code.html)}</section>\n<style>${cleanCss(code.css, scope)}</style>`;
+  return `<section class="${scope}" data-section="${s.id}">${fillSlots(s.id, cleanHtml(code.html), photoFor)}</section>\n<style>${cleanCss(code.css, scope)}</style>`;
 }
 
 export function pageHtml(opts: {
@@ -108,8 +147,9 @@ export function pageHtml(opts: {
   review?: boolean;
   preview?: boolean;
   launch?: LaunchPackT | null;
+  photoFor?: PhotoFor;
 }) {
-  const { rulebook: rb, sliders, sections, title, review, preview, launch } = opts;
+  const { rulebook: rb, sliders, sections, title, review, preview, launch, photoFor } = opts;
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
   const meta = launch
     ? `<meta name="description" content="${esc(launch.metaDescription)}"><meta property="og:title" content="${esc(launch.ogTitle)}"><meta property="og:description" content="${esc(launch.ogDescription)}"><script type="application/ld+json">${launch.jsonLd.replace(/</g, "\\u003c")}</script>`
@@ -119,7 +159,7 @@ export function pageHtml(opts: {
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="${fontsHref(rb)}">
 <style>${tokensCss(rb, sliders)}\n${BASE_CSS}</style></head><body>
-${sections.map((s) => sectionHtml(s, s.code)).join("\n")}
+${sections.map((s) => sectionHtml(s, s.code, photoFor)).join("\n")}
 <script>${REVEAL_JS}</script>${preview || review ? `<script>${PREVIEW_JS}</script>` : ""}${review ? `<script>${REVIEW_JS}</script>` : ""}
 </body></html>`;
 }
@@ -147,4 +187,13 @@ export function pageText(html: string) {
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+/** Look up the photo for each slot from a project's photos and fills. */
+export function photoLookup(photos: { id: string; url: string; alt: string }[], fills: Record<string, string>, urlFor?: (id: string, url: string) => string): PhotoFor {
+  const byId = new Map(photos.map((p) => [p.id, p]));
+  return (key) => {
+    const ph = byId.get(fills[key] ?? "");
+    return ph ? { url: urlFor ? urlFor(ph.id, ph.url) : ph.url, alt: ph.alt } : null;
+  };
 }

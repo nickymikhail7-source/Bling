@@ -53,6 +53,8 @@ export async function structured<S extends z.ZodType>(opts: {
   schema: S;
   system: string;
   user: string;
+  /** Extra content blocks (such as images) placed before the text. */
+  blocks?: Anthropic.Beta.BetaContentBlockParam[];
   effort?: Effort;
   maxTokens?: number;
 }): Promise<z.infer<S>> {
@@ -75,7 +77,10 @@ export async function structured<S extends z.ZodType>(opts: {
         messages: [
           {
             role: "user",
-            content: attempt === 0 ? opts.user : `${opts.user}\n\nYour last answer did not match the schema (${lastErr}). Answer again, matching it exactly.`,
+            content: [
+              ...(opts.blocks ?? []),
+              { type: "text", text: attempt === 0 ? opts.user : `${opts.user}\n\nYour last answer did not match the schema (${lastErr}). Answer again, matching it exactly.` },
+            ],
           },
         ],
       });
