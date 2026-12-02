@@ -17,6 +17,7 @@ Bling builds a premium home page for any B2B or D2C brand, with the client in th
 - **Agents** in `lib/agents.ts`: Lead, Research (with Anthropic's web search tool), Brand, Site designer, Critic, Launch. Shared rules in `lib/rules.ts` mirror `.claude/bling/BLING_RULES.md`.
 - **Rendering** in `lib/render.ts`: the rulebook becomes CSS variables, the sliders move those variables, and Claude's section code may only use them. Section code is sanitised (no scripts, no inline handlers, scoped CSS) and previewed in a sandboxed iframe.
 - **Storage** in `lib/store.ts`: Supabase when configured (`supabase/schema.sql`), otherwise JSON files in `web/.data`.
+- **Photos** in `lib/photos.ts` and `lib/fill.ts`: at Review the brand uploads its own photos and Claude looks at each one and places it in the best photo spot. Spots left empty get a licensed stock photo from Pexels when `PEXELS_API_KEY` is set (free at pexels.com/api), with a button to swap it. Uploads go to the Supabase storage bucket `photos` (public) or to `web/.data/uploads`. The download copies every used photo into `img/` and writes `photo-credits.txt`.
 
 ## Run it
 
@@ -40,4 +41,4 @@ Clicks through all 7 steps at 1440 and 390 wide, fails on page errors, console e
 
 ## Not in this version
 
-Sign in (Supabase Auth), photo uploads, inner pages, hosting and custom domains, rendering screenshots for the Critic (it reads the code today).
+Sign in (Supabase Auth), inner pages, hosting and custom domains, rendering screenshots for the Critic (it reads the code today).

@@ -170,6 +170,16 @@ export const LaunchPack = z.object({
   faq: z.array(z.object({ q: z.string(), a: z.string() })).describe("3 to 5 buyer questions the site answers, from the brief only."),
 });
 
+export const PhotoPlan = z.object({
+  slots: z.array(
+    z.object({
+      slot: z.string().describe("The slot key exactly as given."),
+      uploadId: z.string().describe("Id of the client's upload that truly fits this spot, or empty string if none fits."),
+      stockQuery: z.string().describe("A 2 to 5 word stock photo search for this spot, concrete and visual, like 'saffron threads close up'. No brand names."),
+    }),
+  ),
+});
+
 export const RulebookEdit = Rulebook;
 
 export type BrandT = z.infer<typeof Brand>;

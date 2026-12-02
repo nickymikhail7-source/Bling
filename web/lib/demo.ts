@@ -350,3 +350,14 @@ export async function launch(p: Project): Promise<Out<typeof S.LaunchPack>> {
     faq: [{ q: `What is ${name}?`, a: what }],
   };
 }
+
+export async function photoPlan(slots: { key: string; label: string }[], uploads: { id: string }[]): Promise<Out<typeof S.PhotoPlan>> {
+  await wait(DELAY);
+  return {
+    slots: slots.map((s, i) => ({
+      slot: s.key,
+      uploadId: uploads[i]?.id ?? "",
+      stockQuery: s.label.replace(/^(photo|image)( for)?:?/i, "").split(/[,.:]/)[0].split(/\s+/).slice(0, 5).join(" "),
+    })),
+  };
+}

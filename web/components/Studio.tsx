@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Project, Stage } from "@/lib/project";
 import { STAGES, STAGE_LABEL } from "@/lib/project";
 import type { CompetitorT } from "@/lib/schemas";
-import { pageHtml, pickedSections, rulebookSample, type Sliders } from "@/lib/render";
+import { pageHtml, pickedSections, photoLookup, rulebookSample, type Sliders } from "@/lib/render";
 import { Interview, Competitors, Rulebook, Build, Review, Launch } from "./Screens";
 
 type Err = { code: string; message: string; retry: () => void };
@@ -78,6 +78,7 @@ export default function Studio({ id }: { id: string }) {
       else if (!p.interviewDone && p.questions.every((q) => p.answers[q.id] != null)) run({ action: "more_questions" }, "Thinking about what else to ask");
     } else if (p.stage === "competitors" && !p.competitors.length) run({ action: "competitors" }, "Searching for your competitors");
     else if (p.stage === "rulebook" && !p.rulebook) run({ action: "rulebook" }, "Writing your brand rulebook");
+    else if (p.stage === "review" && !p.photosAuto) run({ action: "fill_photos" }, "Placing photos on your page");
     else if (p.stage === "build") {
       const next = p.sections.find((s) => !s.options.length);
       if (next) {
@@ -116,6 +117,33 @@ export default function Studio({ id }: { id: string }) {
     setP({ ...p, competitors: c });
     run({ action: "competitors_set", competitors: c }, null);
   };
+
+  async function upload(files: FileList | File[]) {
+    const list = Array.from(files).filter((f) => f.type.startsWith("image/"));
+    if (!list.length) return;
+    setBusy(`Uploading ${list.length} photo${list.length > 1 ? "s" : ""}`);
+    setSince(Date.now());
+    setError(null);
+    try {
+      const fd = new FormData();
+      for (const f of list) {
+        const small = await shrink(f);
+        fd.append("files", small.file, small.file.name);
+        fd.append(`dims:${small.file.name}`, `${small.w}x${small.h}`);
+      }
+      const r = await fetch(`/api/projects/${id}/photos`, { method: "POST", body: fd });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw d.error ?? { code: "server", message: "Upload failed" };
+      setP(d.project);
+      setBusy(null);
+      if ((d.project as Project).stage === "review") await run({ action: "fill_photos" }, "Placing your photos");
+    } catch (e) {
+      const er = e as { code?: string; message?: string };
+      setError({ code: er.code ?? "server", message: er.message ?? "Upload failed", retry: () => upload(list) });
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function criticLoop() {
     setLooping(true);
@@ -196,9 +224,9 @@ export default function Studio({ id }: { id: string }) {
     if (!p?.rulebook || !sliders) return "";
     const built = pickedSections(p.sections);
     if (!built.length) return "";
-    return pageHtml({ rulebook: p.rulebook, sliders, sections: built, title: p.plan?.siteTitle ?? "", preview: p.stage === "build", review: p.stage === "review" });
+    return pageHtml({ rulebook: p.rulebook, sliders, sections: built, title: p.plan?.siteTitle ?? "", preview: p.stage === "build", review: p.stage === "review", photoFor: photoLookup(p.photos, p.fills) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p?.rulebook, sliders, sectionsKey, p?.stage]);
+  }, [p?.rulebook, sliders, sectionsKey, p?.stage, p?.photos, p?.fills]);
   const sampleHtml = useMemo(() => (p?.rulebook && sliders ? rulebookSample(p.rulebook, sliders, p.brand?.name ?? "Your brand", p.rulebook.voiceSay[0] ?? p.brand?.what ?? "") : ""), [p?.rulebook, sliders, p?.brand]);
 
   if (loadErr)
@@ -474,10 +502,41 @@ export default function Studio({ id }: { id: string }) {
           {p.stage === "competitors" && <Competitors p={p} onChange={setCompetitors} locked={working || p.competitorsConfirmed} />}
           {p.stage === "rulebook" && <Rulebook p={p} sampleHtml={sampleHtml} onSliders={setSliders} />}
           {p.stage === "build" && <Build p={p} html={previewHtml} selected={selected} onSelect={setSelected} onPick={(sid, i) => run({ action: "pick", sectionId: sid, index: i }, null)} working={working} />}
-          {p.stage === "review" && <Review p={p} html={previewHtml} />}
+          {p.stage === "review" && (
+            <Review
+              p={p}
+              html={previewHtml}
+              working={working}
+              onUpload={upload}
+              onFill={() => run({ action: "fill_photos" }, "Placing photos on your page")}
+              onSetFill={(slot, photoId) => run({ action: "set_fill", slot, photoId }, null)}
+              onAnother={(slot) => run({ action: "stock_next", slot }, "Finding another photo")}
+              onRemove={(photoId) => run({ action: "remove_photo", photoId }, null)}
+            />
+          )}
           {p.stage === "launch" && <Launch p={p} />}
         </section>
       </div>
     </>
   );
+}
+
+/** Shrinks a photo in the browser to at most 2000px on the long side, as JPEG, before upload. */
+async function shrink(f: File): Promise<{ file: File; w: number; h: number }> {
+  try {
+    const bmp = await createImageBitmap(f);
+    const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const w = Math.round(bmp.width * scale);
+    const h = Math.round(bmp.height * scale);
+    if (scale === 1 && f.size < 1.5 * 1024 * 1024 && f.type === "image/jpeg") return { file: f, w, h };
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    c.getContext("2d")!.drawImage(bmp, 0, 0, w, h);
+    const blob = await new Promise<Blob | null>((res) => c.toBlob(res, "image/jpeg", 0.86));
+    if (!blob) return { file: f, w, h };
+    return { file: new File([blob], f.name.replace(/\.[a-z0-9]+$/i, "") + ".jpg", { type: "image/jpeg" }), w, h };
+  } catch {
+    return { file: f, w: 0, h: 0 };
+  }
 }

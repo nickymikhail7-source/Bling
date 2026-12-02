@@ -1,7 +1,7 @@
 import { promises as fs } from "fs";
 import path from "path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { Project } from "./project";
+import { normalize, type Project } from "./project";
 
 /*
  * Project storage. Uses Supabase when SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY
@@ -11,7 +11,7 @@ import type { Project } from "./project";
 const DIR = path.join(process.cwd(), ".data", "projects");
 let sb: SupabaseClient | null = null;
 
-function supa(): SupabaseClient | null {
+export function supa(): SupabaseClient | null {
   if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return null;
   if (!sb) sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
   return sb;
@@ -25,10 +25,10 @@ export async function getProject(id: string): Promise<Project | null> {
   if (s) {
     const { data, error } = await s.from("projects").select("data").eq("id", id).maybeSingle();
     if (error) throw new Error(error.message);
-    return (data?.data as Project) ?? null;
+    return data?.data ? normalize(data.data as Project) : null;
   }
   try {
-    return JSON.parse(await fs.readFile(path.join(DIR, `${id}.json`), "utf8")) as Project;
+    return normalize(JSON.parse(await fs.readFile(path.join(DIR, `${id}.json`), "utf8")) as Project);
   } catch {
     return null;
   }

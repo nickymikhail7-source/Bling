@@ -131,3 +131,23 @@ export async function launchPack(p: Project, pageText: string) {
     user: `${briefText(p)}\n\nPage text:\n${pageText}`,
   });
 }
+
+/** Matches the client's photos to photo spots by looking at them, and writes a stock search for every spot. */
+export async function planPhotos(
+  p: Project,
+  slots: { key: string; section: string; label: string; ratio: string }[],
+  uploads: { id: string; name: string; bytes: Uint8Array; type: string }[],
+) {
+  if (isDemo()) return demo.photoPlan(slots, uploads);
+  const blocks = uploads.flatMap((u) => [
+    { type: "text" as const, text: `Upload ${u.id} (file "${u.name}"):` },
+    { type: "image" as const, source: { type: "base64" as const, media_type: u.type as "image/jpeg" | "image/png" | "image/webp", data: Buffer.from(u.bytes).toString("base64") } },
+  ]);
+  return structured({
+    schema: S.PhotoPlan,
+    effort: "low",
+    blocks,
+    system: sys(`You are Bling's Site designer placing photos. The client's own photos always beat stock. Use each upload at most once, and only where it truly shows what the spot describes. Never put a stock photo of a different product where the client's real product should be: if a spot must show the client's own product and no upload fits, still write a stock query for the setting or ingredients, not a fake product.`),
+    user: `${briefText(p)}\n\nPhoto spots on the page:\n${slots.map((s) => `- ${s.key} in ${s.section} (ratio ${s.ratio}): ${s.label}`).join("\n")}\n\n${uploads.length ? `The client uploaded ${uploads.length} photos, shown above.` : "The client has not uploaded photos."}\nReturn one entry per spot.`,
+  });
+}

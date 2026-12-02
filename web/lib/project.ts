@@ -42,6 +42,19 @@ export type Comment = {
   at: string;
 };
 
+export type Photo = {
+  id: string;
+  source: "upload" | "pexels";
+  url: string;
+  name: string;
+  alt: string;
+  width: number;
+  height: number;
+  credit?: string;
+  creditUrl?: string;
+  query?: string;
+};
+
 export type CriticRound = CriticReportT & { round: number; at: string };
 
 export type Project = {
@@ -70,6 +83,10 @@ export type Project = {
   launch: LaunchPackT | null;
   launched: boolean;
   chat: ChatMsg[];
+  photos: Photo[];
+  /** slot key "sectionId:index" -> photo id */
+  fills: Record<string, string>;
+  photosAuto: boolean;
 };
 
 export function newProject(id: string, prompt: string, mode: "live" | "demo"): Project {
@@ -100,6 +117,9 @@ export function newProject(id: string, prompt: string, mode: "live" | "demo"): P
     launch: null,
     launched: false,
     chat: [{ from: "you", text: prompt, at: now }],
+    photos: [],
+    fills: {},
+    photosAuto: false,
   };
 }
 
@@ -131,4 +151,12 @@ export function competitorText(p: Project): string {
 
 export function rulebookText(r: RulebookT): string {
   return JSON.stringify(r, null, 2);
+}
+
+/** Fill in fields added after a project was first saved. */
+export function normalize(p: Project): Project {
+  p.photos ??= [];
+  p.fills ??= {};
+  p.photosAuto ??= false;
+  return p;
 }

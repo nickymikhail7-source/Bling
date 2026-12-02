@@ -11,3 +11,5 @@ create index if not exists projects_updated_at_idx on public.projects (updated_a
 
 -- Lock the table to everyone except the service role until sign in is added.
 alter table public.projects enable row level security;
+
+-- Photo uploads: create a public storage bucket named "photos" (Storage, New bucket, Public).
