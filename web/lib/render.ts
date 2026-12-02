@@ -80,12 +80,23 @@ const REVIEW_JS = `(function(){var st=document.createElement('style');st.textCon
 
 /* ---- sanitising Claude's section code ---- */
 
+const BANNED_TAGS = "script|style|iframe|object|embed|link|meta|base";
+const BANNED_PAIR = new RegExp(`<\\s*(${BANNED_TAGS})\\b[^>]*>[\\s\\S]*?<\\s*\\/\\s*\\1\\s*>`, "gi");
+const BANNED_TAG = new RegExp(`<\\s*\\/?\\s*(${BANNED_TAGS})\\b[^>]*>`, "gi");
+
 export function cleanHtml(html: string) {
-  return html
-    .replace(/<\s*(script|style|iframe|object|embed|link|meta|base)[\s\S]*?(<\s*\/\s*\1\s*>|\/?>)/gi, "")
-    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/(href|src|action)\s*=\s*("|')\s*javascript:[^"']*\2/gi, '$1="#"')
-    .replace(/<\s*\/?\s*section\b[^>]*>/gi, "");
+  // Repeat until nothing changes, so removing one piece cannot join others into a new tag.
+  let out = html;
+  for (let prev = ""; prev !== out; ) {
+    prev = out;
+    out = out
+      .replace(BANNED_PAIR, "")
+      .replace(BANNED_TAG, "")
+      .replace(/[\s/]on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+      .replace(/(href|src|action)\s*=\s*("|')\s*javascript:[^"']*\2/gi, '$1="#"')
+      .replace(/<\s*\/?\s*section\b[^>]*>/gi, "");
+  }
+  return out;
 }
 
 export function cleanCss(css: string, scope: string) {
