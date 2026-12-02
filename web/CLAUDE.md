@@ -15,6 +15,8 @@ Next.js App Router app. `README.md` here explains the 7 steps and how to run it.
 - **Secrets**: never read, print or log `.env.local` or the API key. Use `.env.example` for docs.
 - **Product rules** come from `.claude/bling/BLING_RULES.md`. Change `lib/rules.ts` and that file
   together, and only with Nikhil's OK.
+- Lint has 4 rules set to warn for problems already in `components/Studio.tsx` and `app/page.tsx`
+  (see `eslint.config.mjs`). Fix them in their own PR, then turn the rules back to errors.
 - Prompts in `lib/agents.ts` change product quality without breaking any test. Treat a prompt edit
   like a design change: say what you changed and why, and wait for Nikhil's review.
 
@@ -22,6 +24,8 @@ Next.js App Router app. `README.md` here explains the 7 steps and how to run it.
 
 ```sh
 npm run typecheck
+npm run lint
+npm test
 BLING_DEMO=1 npm run build
 BLING_DEMO=1 npx next start -p 3100 &
 node scripts/clickthrough.cjs http://localhost:3100 shots

@@ -45,9 +45,13 @@ tasks, use judgment.
 
 Run from `web/`:
 
-- `npm run typecheck`
+- `npm run typecheck`, `npm run lint`, `npm test` (Vitest, in `web/tests/`)
 - `BLING_DEMO=1 npm run build`, then `BLING_DEMO=1 npx next start -p 3100` and
   `node scripts/clickthrough.cjs http://localhost:3100 shots` (all 7 steps at 1440 and 390 wide)
 
 Hooks in `.claude/settings.json` typecheck after each edit in `web/`, block reading or printing
 secrets, and run the typecheck again before a session reports it is done.
+
+On GitHub, `.github/workflows/ci.yml` runs all of the above on every PR, and
+`.github/workflows/claude.yml` has Claude review each PR against `REVIEW.md`. Nikhil can write
+`@claude` on a PR to ask for a fix. Long runs (full builds, evals) go on GitHub Actions.

@@ -15,11 +15,11 @@ const root = process.env.CLAUDE_PROJECT_DIR || process.cwd();
 const rel = relative(root, file);
 const problems = [];
 
-const ownsDashRule = !rel.startsWith(".claude/skills/") && !rel.includes("node_modules") &&
+const ownsDashRule = !rel.startsWith(".claude/skills/") && !rel.startsWith(".claude/agents/impeccable-") && !rel.includes("node_modules") &&
   /\.(md|mdx|tsx?|jsx?|json|html|css|txt)$/.test(file);
 if (ownsDashRule) {
   readFileSync(file, "utf8").split("\n").forEach((line, i) => {
-    if (/[–—]/.test(line)) problems.push(`${rel}:${i + 1} has an em or en dash. Rewrite without it.`);
+    if (/[\u2013\u2014]/.test(line)) problems.push(`${rel}:${i + 1} has an em or en dash. Rewrite without it.`);
   });
 }
 

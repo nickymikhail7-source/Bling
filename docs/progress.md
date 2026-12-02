@@ -8,8 +8,13 @@ Newest first. Each session adds a short entry: what changed, what was checked, w
   demo build passed, demo click through passed at 1440 and 390.
 - Added `CLAUDE.md` (with the Karpathy coding guidelines), `web/CLAUDE.md`, `REVIEW.md`,
   `.claude/settings.json` (permissions and hooks), this file and `features.json`.
-- Next: CI on GitHub Actions, Claude review through the Claude Code GitHub Action, ESLint, unit
-  tests, then the nightly prompt quality loop.
+- Added CI (`.github/workflows/ci.yml`): typecheck, ESLint, Vitest, demo build and the click
+  through on every PR. Added Claude review and `@claude` fixes (`.github/workflows/claude.yml`),
+  which need the `CLAUDE_CODE_OAUTH_TOKEN` secret.
+- Unit tests found that `cleanHtml` could be tricked into rebuilding a `<script>` tag from nested
+  pieces (`<scr<script>ipt>`) and let `<img/onerror=...>` through. Fixed in `lib/render.ts`.
+- Next: fix the 4 lint warnings in `Studio.tsx` and `page.tsx`, then the nightly prompt quality
+  loop (autoresearch pattern, fixed test brands: one D2C, one B2B, plus moring.ai).
 
 ## Known gaps
 
