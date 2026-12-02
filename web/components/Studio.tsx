@@ -79,6 +79,11 @@ export default function Studio({ id }: { id: string }) {
     } else if (p.stage === "competitors" && !p.competitors.length) run({ action: "competitors" }, "Searching for your competitors");
     else if (p.stage === "rulebook" && !p.rulebook) run({ action: "rulebook" }, "Writing your brand rulebook");
     else if (p.stage === "review" && !p.photosAuto) run({ action: "fill_photos" }, "Placing photos on your page");
+    else if (p.stage === "review" && p.shotQueue.length) {
+      const key = p.shotQueue[0];
+      const name = p.sections.find((s) => s.id === key.split(":")[0])?.name ?? "your page";
+      run({ action: "ai_photo", slot: key }, `Making a photo for ${name} with Higgsfield (${p.shotQueue.length} to go)`);
+    }
     else if (p.stage === "build") {
       const next = p.sections.find((s) => !s.options.length);
       if (next) {
@@ -511,6 +516,7 @@ export default function Studio({ id }: { id: string }) {
               onFill={() => run({ action: "fill_photos" }, "Placing photos on your page")}
               onSetFill={(slot, photoId) => run({ action: "set_fill", slot, photoId }, null)}
               onAnother={(slot) => run({ action: "stock_next", slot }, "Finding another photo")}
+              onShot={(slot) => run({ action: "ai_photo", slot }, "Making a new photo with Higgsfield")}
               onRemove={(photoId) => run({ action: "remove_photo", photoId }, null)}
             />
           )}

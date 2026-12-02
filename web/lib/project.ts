@@ -44,7 +44,7 @@ export type Comment = {
 
 export type Photo = {
   id: string;
-  source: "upload" | "pexels";
+  source: "upload" | "pexels" | "ai";
   url: string;
   name: string;
   alt: string;
@@ -53,7 +53,12 @@ export type Photo = {
   credit?: string;
   creditUrl?: string;
   query?: string;
+  /** AI shots: the prompt Higgsfield was given. */
+  prompt?: string;
 };
+
+/** Claude's photo direction for one spot. refs are upload ids that show the real product. */
+export type Shot = { prompt: string; refs: string[]; query: string };
 
 export type CriticRound = CriticReportT & { round: number; at: string };
 
@@ -87,6 +92,12 @@ export type Project = {
   /** slot key "sectionId:index" -> photo id */
   fills: Record<string, string>;
   photosAuto: boolean;
+  /** slot key -> Claude's shot direction */
+  shots: Record<string, Shot>;
+  /** spots waiting for an AI shot, made one per request */
+  shotQueue: string[];
+  /** which photo services this server has keys for (set on load, not saved) */
+  tools?: { ai: boolean; stock: boolean };
 };
 
 export function newProject(id: string, prompt: string, mode: "live" | "demo"): Project {
@@ -120,6 +131,8 @@ export function newProject(id: string, prompt: string, mode: "live" | "demo"): P
     photos: [],
     fills: {},
     photosAuto: false,
+    shots: {},
+    shotQueue: [],
   };
 }
 
@@ -158,5 +171,7 @@ export function normalize(p: Project): Project {
   p.photos ??= [];
   p.fills ??= {};
   p.photosAuto ??= false;
+  p.shots ??= {};
+  p.shotQueue ??= [];
   return p;
 }

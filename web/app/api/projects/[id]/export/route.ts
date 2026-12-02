@@ -39,8 +39,11 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   zip.file("robots.txt", "User-agent: *\nAllow: /\nSitemap: /sitemap.xml\n");
   zip.file("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>/</loc></url></urlset>\n`);
   const stock = p.photos.filter((ph) => ph.source === "pexels" && used.has(ph.id));
-  if (stock.length)
-    zip.file("photo-credits.txt", ["Stock photos from Pexels (https://www.pexels.com), free to use under the Pexels license.", "", ...stock.map((ph) => `${local.get(ph.id) ?? ph.url}: photo by ${ph.credit} ${ph.creditUrl ?? ""}`)].join("\n") + "\n");
+  const ai = p.photos.filter((ph) => ph.source === "ai" && used.has(ph.id));
+  const credits: string[] = [];
+  if (stock.length) credits.push("Stock photos from Pexels (https://www.pexels.com), free to use under the Pexels license.", "", ...stock.map((ph) => `${local.get(ph.id) ?? ph.url}: photo by ${ph.credit} ${ph.creditUrl ?? ""}`), "");
+  if (ai.length) credits.push("AI photos made with Higgsfield (https://higgsfield.ai), cleared for commercial use.", "", ...ai.map((ph) => `${local.get(ph.id) ?? ph.url}: ${ph.prompt ?? ph.alt}`), "");
+  if (credits.length) zip.file("photo-credits.txt", credits.join("\n"));
   const last = p.critic[p.critic.length - 1];
   zip.file(
     "handoff.md",
@@ -60,7 +63,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
       ...p.comments.filter((c) => c.status === "open").map((c) => `- ${c.sectionId}: ${c.text}`),
       "",
       "## Left for the designer",
-      `- Photos: ${p.photos.filter((ph) => ph.source === "upload" && used.has(ph.id)).length} from the client, ${stock.length} stock from Pexels. Swap stock for real brand photos where it matters; empty spots show their shot description.`,
+      `- Photos: ${p.photos.filter((ph) => ph.source === "upload" && used.has(ph.id)).length} from the client, ${ai.length} made with Higgsfield, ${stock.length} stock from Pexels. Check AI shots for product accuracy and swap stock for real brand photos where it matters; empty spots show their shot description.`,
       "- Replace any [bracketed] placeholder copy with real facts, quotes and numbers.",
     ].join("\n"),
   );

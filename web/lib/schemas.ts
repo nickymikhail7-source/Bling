@@ -176,6 +176,10 @@ export const PhotoPlan = z.object({
       slot: z.string().describe("The slot key exactly as given."),
       uploadId: z.string().describe("Id of the client's upload that truly fits this spot, or empty string if none fits."),
       stockQuery: z.string().describe("A 2 to 5 word stock photo search for this spot, concrete and visual, like 'saffron threads close up'. No brand names."),
+      shotPrompt: z
+        .string()
+        .describe("Direction for an AI photo of this spot, 40 to 90 words: subject, setting, light, lens and framing, mood, matching the rulebook's colours and feel. Photographic and specific. If the product appears, say the product must stay exactly as in the reference photos. No text, logos or watermarks in the image."),
+      refIds: z.array(z.string()).describe("Ids of uploads that show the client's real product and should be used as references for this AI shot, best first, at most 3. Empty if the shot shows no product or no upload shows it."),
     }),
   ),
 });

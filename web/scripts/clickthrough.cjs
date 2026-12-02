@@ -101,6 +101,9 @@ async function noOverflow(page, label) {
     await page.waitForTimeout(800);
     const placed = await frame.locator("img.has-photo").count();
     if (placed < 1) errors.push(`${name}: uploaded photos were not placed on the page`);
+    const spots = await frame.locator(".bl-img").count();
+    console.log(`${name}: ${placed} of ${spots} photo spots filled`);
+    if (process.env.EXPECT_ALL_PHOTOS && placed < spots) errors.push(`${name}: ${spots - placed} photo spots still empty`);
     await shot("055-photos");
     // Click inside the preview to comment.
     await frame.locator("section[data-section]").first().click({ position: { x: 40, y: 40 } });

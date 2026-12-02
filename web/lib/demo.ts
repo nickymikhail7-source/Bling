@@ -351,13 +351,16 @@ export async function launch(p: Project): Promise<Out<typeof S.LaunchPack>> {
   };
 }
 
-export async function photoPlan(slots: { key: string; label: string }[], uploads: { id: string }[]): Promise<Out<typeof S.PhotoPlan>> {
+export async function photoPlan(slots: { key: string; label: string }[], uploads: { id: string; used: boolean }[]): Promise<Out<typeof S.PhotoPlan>> {
   await wait(DELAY);
+  const free = uploads.filter((u) => !u.used);
   return {
     slots: slots.map((s, i) => ({
       slot: s.key,
-      uploadId: uploads[i]?.id ?? "",
+      uploadId: free[i]?.id ?? "",
       stockQuery: s.label.replace(/^(photo|image)( for)?:?/i, "").split(/[,.:]/)[0].split(/\s+/).slice(0, 5).join(" "),
+      shotPrompt: `Editorial photograph: ${s.label}. Soft daylight, natural shadows, 50mm lens, calm composition, no text or logos.`,
+      refIds: uploads.slice(0, 1).map((u) => u.id),
     })),
   };
 }

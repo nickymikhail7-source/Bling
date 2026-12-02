@@ -348,10 +348,13 @@ type PhotoActions = {
   onFill: () => void;
   onSetFill: (slot: string, photoId: string | null) => void;
   onAnother: (slot: string) => void;
+  onShot: (slot: string) => void;
   onRemove: (photoId: string) => void;
 };
 
-function Photos({ p, working, onUpload, onFill, onSetFill, onAnother, onRemove }: { p: Project } & PhotoActions) {
+const SOURCE = { upload: "Yours", ai: "AI shot", pexels: "Pexels" } as const;
+
+function Photos({ p, working, onUpload, onFill, onSetFill, onAnother, onShot, onRemove }: { p: Project } & PhotoActions) {
   const input = useRef<HTMLInputElement>(null);
   const slots = slotsOf(pickedSections(p.sections));
   const byId = new Map(p.photos.map((x) => [x.id, x]));
@@ -389,7 +392,12 @@ function Photos({ p, working, onUpload, onFill, onSetFill, onAnother, onRemove }
         />
       </div>
       <p className="meta" style={{ marginTop: 8 }}>
-        Your photos always come first. Bling looks at each one and puts it where it fits. Empty spots get a licensed stock photo from Pexels.
+        Your photos always come first. Bling looks at each one and puts it where it fits.{" "}
+        {p.tools?.ai
+          ? "Empty spots get a photo made with Higgsfield, using your product photos as the reference so your product stays real."
+          : p.tools?.stock
+            ? "Empty spots get a licensed stock photo from Pexels."
+            : "Upload a photo for each spot."}
       </p>
       <ul className="slots">
         {slots.map((s) => {
@@ -400,7 +408,7 @@ function Photos({ p, working, onUpload, onFill, onSetFill, onAnother, onRemove }
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 13.5 }}>
                   <b>{names.get(s.sectionId)}</b>{" "}
-                  <span className={`tag ${ph ? (ph.source === "upload" ? "g" : "") : "o"}`}>{ph ? (ph.source === "upload" ? "Yours" : "Pexels") : "Empty"}</span>
+                  <span className={`tag ${ph ? (ph.source === "upload" ? "g" : "") : "o"}`}>{ph ? SOURCE[ph.source] : p.shotQueue.includes(s.key) ? "Making" : "Empty"}</span>
                 </div>
                 <div className="meta" title={s.label}>
                   {s.label.slice(0, 70)}
@@ -425,9 +433,16 @@ function Photos({ p, working, onUpload, onFill, onSetFill, onAnother, onRemove }
                       ))}
                     </select>
                   )}
-                  <button className="ghost" disabled={working} onClick={() => onAnother(s.key)}>
-                    {ph?.source === "pexels" ? "Another stock photo" : "Find a stock photo"}
-                  </button>
+                  {p.tools?.ai && (
+                    <button className="ghost" disabled={working} onClick={() => onShot(s.key)}>
+                      {ph?.source === "ai" ? "New AI shot" : "Make an AI shot"}
+                    </button>
+                  )}
+                  {p.tools?.stock && (
+                    <button className="ghost" disabled={working} onClick={() => onAnother(s.key)}>
+                      {ph?.source === "pexels" ? "Another stock photo" : "Find a stock photo"}
+                    </button>
+                  )}
                 </div>
               </div>
             </li>
@@ -538,6 +553,7 @@ export function Launch({ p }: { p: Project }) {
   const imgs = slots.length;
   const labelled = slots.filter((x) => x.label).length;
   const filled = slots.filter((x) => p.photos.some((ph) => ph.id === p.fills[x.key])).length;
+  const aiShots = slots.filter((x) => p.photos.some((ph) => ph.id === p.fills[x.key] && ph.source === "ai")).length;
   const col = (t: string) => r.palette.find((c) => c.token === t)?.hex ?? "#000000";
   const inkBg = contrast(col("ink"), col("bg"));
   const last = p.critic[p.critic.length - 1];
@@ -546,7 +562,7 @@ export function Launch({ p }: { p: Project }) {
     { ok: !!L && L.metaDescription.length <= 160, t: "Meta description", d: L ? `${L.metaDescription.length} chars` : "Missing" },
     { ok: h1 === 1, t: "One H1", d: `${h1} found` },
     { ok: imgs === labelled, t: "Alt text on every image", d: `${labelled} of ${imgs}` },
-    { ok: filled === imgs, t: "Photos", d: `${filled} of ${imgs} spots filled` },
+    { ok: filled === imgs, t: "Photos", d: `${filled} of ${imgs} spots filled${aiShots ? `, ${aiShots} AI shot${aiShots > 1 ? "s" : ""} to check for product accuracy` : ""}` },
     { ok: inkBg >= 4.5, t: "Text contrast", d: `${inkBg.toFixed(1)}:1 (needs 4.5)` },
     { ok: !!L?.jsonLd, t: "Schema.org data", d: "Organisation JSON-LD" },
     { ok: !!L?.llmsTxt, t: "llms.txt for AI search", d: "Included in the download" },

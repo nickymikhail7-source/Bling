@@ -6,7 +6,7 @@ import * as A from "@/lib/agents";
 import { Competitor } from "@/lib/schemas";
 import type { Project, ChatMsg } from "@/lib/project";
 import { pageHtml, pageText, pickedSections, photoLookup } from "@/lib/render";
-import { fillPhotos, anotherStock } from "@/lib/fill";
+import { fillPhotos, anotherStock, aiShot } from "@/lib/fill";
 
 // Each action is one short step (one Claude call at most), so a run never hangs.
 export const maxDuration = 300;
@@ -33,6 +33,7 @@ const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("fill_photos") }),
   z.object({ action: z.literal("set_fill"), slot: z.string(), photoId: z.string().nullable() }),
   z.object({ action: z.literal("stock_next"), slot: z.string() }),
+  z.object({ action: z.literal("ai_photo"), slot: z.string() }),
   z.object({ action: z.literal("remove_photo"), photoId: z.string() }),
   z.object({ action: z.literal("goto"), stage: z.enum(["interview", "competitors", "rulebook", "build", "review", "launch"]) }),
 ]);
@@ -202,10 +203,16 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         if (a.photoId && !p.photos.some((x) => x.id === a.photoId)) return bad("bad_request", "Unknown photo");
         if (a.photoId) p.fills[a.slot] = a.photoId;
         else delete p.fills[a.slot];
+        p.shotQueue = p.shotQueue.filter((k) => k !== a.slot);
         break;
       case "stock_next":
         say(p, await anotherStock(p, a.slot));
         break;
+      case "ai_photo": {
+        const m = await aiShot(p, a.slot);
+        if (m) say(p, m);
+        break;
+      }
       case "remove_photo":
         p.photos = p.photos.filter((x) => x.id !== a.photoId);
         for (const [k, v] of Object.entries(p.fills)) if (v === a.photoId) delete p.fills[k];

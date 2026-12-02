@@ -19,16 +19,22 @@ export function supa(): SupabaseClient | null {
 
 const safeId = (id: string) => /^[a-z0-9]{8,32}$/.test(id);
 
+/** Tells the studio which photo services have keys on this server. */
+function withTools(p: Project): Project {
+  p.tools = { ai: !!process.env.HIGGSFIELD_API_KEY, stock: !!process.env.PEXELS_API_KEY };
+  return p;
+}
+
 export async function getProject(id: string): Promise<Project | null> {
   if (!safeId(id)) return null;
   const s = supa();
   if (s) {
     const { data, error } = await s.from("projects").select("data").eq("id", id).maybeSingle();
     if (error) throw new Error(error.message);
-    return data?.data ? normalize(data.data as Project) : null;
+    return data?.data ? withTools(normalize(data.data as Project)) : null;
   }
   try {
-    return normalize(JSON.parse(await fs.readFile(path.join(DIR, `${id}.json`), "utf8")) as Project);
+    return withTools(normalize(JSON.parse(await fs.readFile(path.join(DIR, `${id}.json`), "utf8")) as Project));
   } catch {
     return null;
   }
